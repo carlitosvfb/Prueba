@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>X-MEN: TEST DE NIVEL OMEGA</title>
+    <style>
+        :root {
+            --dark-blue: #0f172a;
+            --x-yellow: #facc15;
+            --x-red: #ef4444;
+            --x-green: #22c55e;
+            --x-blue: #2563eb;
+            --card-bg: #1e293b;
+            --text-gray: #cbd5e1;
+        }
+
+        /* Centrado total y prevención de scroll innecesario */
+        body, html {
+            height: 100%;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--dark-blue);
+            font-family: 'Courier New', Courier, monospace;
+            color: white;
+            transition: background-color 0.3s ease;
+            overflow-x: hidden;
+        }
+
+        /* Contenedor responsivo */
+        .container {
+            width: 90%;
+            max-width: 450px; /* Tamaño ideal para lectura en PC */
+            padding: 10px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 15px;
+            border: 2px solid var(--x-blue);
+            box-shadow: 0 0 25px rgba(37, 99, 235, 0.4);
+            text-align: center;
+            box-sizing: border-box;
+        }
+
+        h1 { 
+            color: var(--x-yellow); 
+            font-size: clamp(1rem, 5vw, 1.4rem); /* Tamaño fluido */
+            text-transform: uppercase; 
+            margin-bottom: 1rem;
+        }
+
+        p { 
+            color: var(--text-gray); 
+            font-size: clamp(0.9rem, 4vw, 1rem);
+            line-height: 1.4;
+            min-height: 50px;
+            margin-bottom: 1.5rem;
+        }
+        
+        .stats { 
+            display: flex; 
+            justify-content: space-around; 
+            margin-bottom: 20px; 
+            font-size: 0.75rem; 
+            color: var(--x-yellow); 
+            font-weight: bold;
+            gap: 5px;
+        }
+
+        /* Inputs y Botones igualados al 100% */
+        input, button {
+            width: 100%;
+            height: 50px; /* Altura fija para mejor táctil en móviles */
+            border-radius: 8px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            display: block;
+            margin-top: 10px;
+            font-family: inherit;
+        }
+
+        input {
+            padding: 0 15px;
+            border: 1px solid #475569;
+            background: #0f172a;
+            color: white;
+            text-align: center;
+        }
+
+        input:focus {
+            outline: 2px solid var(--x-yellow);
+            border-color: transparent;
+        }
+
+        button {
+            background: var(--x-yellow);
+            color: black;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: transform 0.1s, filter 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .hidden { display: none; }
+        
+        .error { 
+            color: var(--x-red); 
+            font-weight: bold; 
+            margin: 10px 0; 
+            font-size: 0.85rem; 
+        }
+        
+        .flash-red { background-color: #450a0a !important; }
+        .flash-green { background-color: #064e3b !important; }
+
+        /* Ajustes para pantallas muy pequeñas */
+        @media (max-height: 600px) {
+            .card { padding: 1rem; }
+            p { margin-bottom: 0.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="auth-screen" class="card">
+        <h1>SISTEMA CEREBRO</h1>
+        <p>Protocolo de inicio. Identifícate, mutante:</p>
+        <input type="text" id="user-name" placeholder="NOMBRE DEL MUTANTE" autocomplete="off">
+        <button onclick="startMoving()">INICIAR ESCANEO</button>
+    </div>
+
+    <div id="game-container" class="card hidden">
+        <div class="stats">
+            <span id="stat-q">P: 1/10</span>
+            <span id="stat-score">✓: 0</span>
+            <span id="stat-fails" style="color: var(--x-red);">✗: 0</span>
+        </div>
+        <h1 id="title">NIVEL OMEGA</h1>
+        <p id="question-text"></p>
+        <div id="error-msg" class="error hidden">¡CUIDADO! ÚLTIMO INTENTO</div>
+        <input type="text" id="answer-input" placeholder="Tu respuesta..." autocomplete="off">
+        <button onclick="processAnswer()">ENVIAR DATOS</button>
+    </div>
+
+    <div id="final-screen" class="card hidden">
+        <h1 id="final-title">RESULTADO</h1>
+        <p id="final-score-text"></p>
+        <p id="final-desc"></p>
+        <button onclick="location.reload()">REINICIAR</button>
+    </div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playSound(type) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'success') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+            flash('flash-green');
+        } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.2);
+            flash('flash-red');
+        } else if (type === 'start') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
